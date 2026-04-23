@@ -1,0 +1,334 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Compass, Send, User, Play, ChevronRight, MessageCircle, Sparkles, Loader2, AlertCircle, ExternalLink, ArrowLeft, X } from 'lucide-react';
+
+// צבעים מותאמים לפי התמונה שהועלתה
+const COLORS = {
+  bgLight: '#A2DED0',    // רקע טורקיז בהיר מהתמונה
+  primary: '#008080',    // טורקיז כהה (הכותרת "אימון אדלריאני")
+  accent: '#F2F4E1',     // גוון קרם/אוף-ווייט מהתמונה
+  textDark: '#005F5F',   // טקסט כהה משלים
+  white: '#FFFFFF',
+  whatsapp: '#25D366',
+  brandPink: '#DEA8B0',
+  brandBurgundy: '#5F021F',
+  brandMustard: '#C5A54A',
+  brandDarkGreen: '#295348'
+};
+
+const QUESTIONS = [
+  { id: 1, section: "חלק ראשון: מסקנות מהילדות", text: (gender) => `במשפחת המוצא, מה היה ומה הוריך עשו שתרם ליצירת מוגנות, תחושת שייכות ותחושת מסוגלות?\nמנקודת המבט של ילד, או במבט לאחור.`, type: 'text' },
+  { id: 2, text: (gender) => `במשפחת המוצא, מה היה ומה הוריך עשו שפגע במוגנות, בתחושת השייכות או בתחושת מסוגלות?\nמנקודת המבט של ילד, או במבט לאחור.`, type: 'text' },
+  { id: 3, text: (gender) => `מה ראית או חווית במשפחה המורחבת, בבתי חברים, במסגרות, בתרבות או בחברה, שהרשים אותך, שנראה לך נכון, צודק או מועיל? מה הרגיש כמו: ככה החיים/דברים צריכים להיות?\nמנקודת המבט של ילד, או במבט לאחור.`, type: 'text' },
+  { id: 4, text: (gender) => `מה ראית או חווית במשפחה המורחבת, בבתי חברים, במסגרות, בתרבות או בחברה כשגוי, כעוול או כחוסר צדק בכלל וכלפי ילדים בפרט?\nמנקודת המבט של ילד, או במבט לאחור.`, type: 'text' },
+  { id: 5, section: "חלק שני: הילד/ה שלך", text: (gender) => `אם היית ${gender === 'אמא' ? 'יכולה' : 'יכול'} לבחור חמש תכונות שיהיו חלק מהזהות של הילד/ה שלך כבוגר/ת — תכונות שיעזרו לו/לה להרגיש טוב עם עצמו/ה ולהצליח בכל מה ש${gender === 'אמא' ? 'תבחר' : 'יבחר'} — אילו תכונות היית ${gender === 'אמא' ? 'בוחרת' : 'בוחר'}?\nלפניך רשימה. אם תכונה חשובה לך חסרה — הוסף/י אותה. בחר/י עד חמש.`, options: ["אופטימיות", "איזון", "אומץ", "אחריות", "אמינות", "אמפתיה", "אקטיביות", "ביטחון עצמי", "גמישות", "הוגנות", "הומור", "הכרת תודה", "הרפתקנות", "התחשבות", "התפנקות", "וויסות", "חיוביות", "חוסן", "חכמה", "חמלה", "יושרה", "יוזמה", "יצירתיות", "כנות", "מחויבות", "מנהיגות", "משמעת עצמית", "נדיבות", "נהנתנות", "נחישות", "סבלנות", "סובלנות", "סקרנות", "ענווה", "עצמאות", "רגישות", "שאפתנות", "שיקול דעת", "שלווה פנימית", "תושייה", "תעוזה"], type: 'list' },
+  { id: 6, text: (gender) => `מה שלושה עד חמישה דברים שהיית ${gender === 'אמא' ? 'רוצה' : 'רוצה'} שיהיו חשובים לילד/ה שלך בחייו/ה?\nלפניך כמה רעיונות. אם משהו חשוב לך חסר — הוסף/י אותו. עד חמישה.`, options: ["אהבה", "אומנות", "אותנטיות", "אמונה", "אסרטיביות", "בריאות", "גבולות", "הגשמה", "הומניזם", "הורות", "הכרה", "הקרבה", "הקשבה", "הרפתקה", "התלהבות", "התפתחות", "זוגיות", "חברות", "חדשנות", "חופש", "חוויות", "יופי", "יושר", "יציבות", "יצירה", "ידע", "כבוד עצמי", "למידה", "מורשת", "משמעות", "מסורת", "מסירות", "מצוינות", "משפחה", "נאמנות", "נדיבות", "סקרנות", "עבודה משמעותית", "עצמאות", "עושר", "פשטות", "פתיחות", "צדק", "קבלה", "קהילה", "קריירה", "רוחניות", "שוויון", "שייכות", "שותפות", "שמחה", "שפע", "שקט נפשי", "טבע", "תרומה לחברה"], type: 'list' },
+  { id: 7, text: (gender) => `אילו תכונות ${gender === 'אמא' ? 'את' : 'אתה'} הכי לא ${gender === 'אמא' ? 'רוצה' : 'רוצה'} לראות בילד/ה שלך כבוגר/ת?\nלפניך כמה רעיונות. אם משהו חסר — הוסף/י אותו. עד חמש.`, options: ["אגרסיביות", "אימפולסיביות", "אכזריות", "אלימות", "אנוכיות", "היעדר אחריות", "היעדר אמפתיה", "היעדר ביטחון", "היעדר גבולות", "היעדר יוזמה", "היעדר משמעת", "התמכרות", "זחיחות", "זלזול", "חוסר יכולת לקבל לא", "חוסר מחויבות", "טינה", "יהירות", "כפיות טובה", "מניפולטיביות", "מרמור", "נצלנות", "סרבנות", "עצלנות", "פחדנות", "פינוק", "פסיביות", "ציניות", "קורבנות", "קטנוניות", "קמצנות", "קנאה", "שיפוטיות", "שליליות", "שקרנות", "שתלטנות", "תחמנות", "תלותיות"], type: 'list' },
+  { id: 8, section: "חלק שלישי: הקשר העתידי", text: (gender) => `מה הכי חשוב שיתאר את הקשר בינך לבין הילדים שלך כשיהיו בוגרים?\nלפניך כמה רעיונות. אם משהו חסר — הוסף/י אותו. עד חמישה.`, options: ["אהבה", "אמון", "גאווה הדדית", "הדדיות", "הנאה", "הפריה הדדית", "חברות", "כבוד", "כנות", "מחילה", "מרחב", "נאמנות", "נוכחות", "סליחה", "פתיחות", "קבלה", "קבלה ללא שיפוט", "צחוק", "קרבה", "שוויון", "שותפות", "שיתוף", "תמיכה"], type: 'list' },
+  { id: 9, section: "חלק רביעי: עמדה על הורות", text: (gender) => `ברכות! מינו אותך לשר/ת הערכים של העולם כולו, ומשימתך העליונה היא לבחור חמישה ערכים שיובילו הורים בגידול הילדים שלהם. הבחירה שלך מחייבת הורים בכל העולם, וכל ילד יגדל על הבסיס ש${gender === 'אמא' ? 'תקבעי' : 'תקבע'}. זו אחריות גדולה.\nלפנייך רשימה מסודרת לפי סדר אלפביתי. בחרי עד חמישה. אם משהו חסר — הוסיפי אותו.`, options: ["אהבה", "אהבה ללא תנאי", "אחריות", "אמון", "אמון ביכולת הילד", "אמפתיה", "בטיחות", "דוגמה אישית", "דרך ארץ", "הגינות", "הגנה", "הכלה", "הכרה", "הערכה", "הקשבה", "התחשבות", "התפתחות", "התעניינות", "חום", "חירות לבחור", "חיבור רגשי", "יציבות", "כבוד", "כבוד לגבולות הילד", "כבוד לקול הילד", "מוגנות", "מרחב לטעויות", "משחק", "נגישות", "נדיבות", "נוכחות", "סבלנות", "סמכות", "עידוד", "עקביות", "פרטיות", "קבלה", "רגישות לצרכי הילד", "שוויון", "שותפות בהחלטות", "שייכות למעגלים רחבים", "שמחה משותפת", "שקיפות", "תיקון אחרי פגיעה", "תרומה לאחרים"], type: 'list' },
+  { id: 10, text: (gender) => `אחרון — בתוקף תפקידך כשר/ת הערכים: האם תרצי להוסיף משהו שחשוב לך לומר? צו, אמירה, עיקרון.\nלמשל: "בשום אופן לא ישתמשו בכוח נגד ילדים."\nרשות לענות. אפשר לדלג.`, type: 'text', optional: true }
+];
+
+const INTRO_VIMEO = "1184503576";
+const BREAK_VIMEO = "699376635";
+
+const App = () => {
+  const [step, setStep] = useState('identity'); // identity, intro-video, quiz, break-video, overflow, reflection, compass, stuck-helper, stuck-confirm
+  const [gender, setGender] = useState(null);
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const [answers, setAnswers] = useState({});
+  const [inputText, setInputText] = useState('');
+  const [selectedOptions, setSelectedOptions] = useState([]);
+  const [stuckCount, setStuckCount] = useState(0);
+  const [overflowData, setOverflowData] = useState(null);
+  const [reflectionText, setReflectionText] = useState('');
+  const [finalCompass, setFinalCompass] = useState([]);
+  const [isAiLoading, setIsAiLoading] = useState(false);
+  const [showPlayer, setShowPlayer] = useState(false);
+  const chatEndRef = useRef(null);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [step, currentQuestionIndex, isAiLoading]);
+
+  const handleIdentitySelect = (g) => {
+    setGender(g);
+    setStep('intro-video');
+  };
+
+  const handleStuck = () => {
+    if (stuckCount === 0) {
+      setStuckCount(1);
+      setStep('stuck-helper');
+    } else {
+      setStep('stuck-confirm');
+    }
+  };
+
+  const handleNext = async (answer) => {
+    const isStuckText = ["לא יודע", "לא יודעת", "לא זוכר", "לא זוכרת", ""].includes(answer.toString().trim());
+    
+    if (isStuckText && QUESTIONS[currentQuestionIndex].type === 'text' && !QUESTIONS[currentQuestionIndex].optional) {
+      handleStuck();
+      return;
+    }
+
+    const updatedAnswers = { ...answers, [currentQuestionIndex + 1]: answer };
+    setAnswers(updatedAnswers);
+    setInputText('');
+    setSelectedOptions([]);
+
+    if (currentQuestionIndex === 4) {
+      setStep('break-video');
+    } else if (currentQuestionIndex < QUESTIONS.length - 1) {
+      setCurrentQuestionIndex(currentQuestionIndex + 1);
+      setStep('quiz');
+    } else {
+      generateIntegrativeReflection(updatedAnswers);
+    }
+  };
+
+  const generateIntegrativeReflection = async (finalAnswers) => {
+    setStep('reflection');
+    setIsAiLoading(true);
+    
+    const compassValues = finalAnswers[9] || [];
+    setFinalCompass(compassValues);
+
+    const apiKey = "";
+    const systemPrompt = `You are an expert Adlerian parenting coach (Method of Dr. Anabella Shaked).
+      Write an integrative reflection of 150-250 words (3-5 short paragraphs) in Hebrew.
+      Analyze the parent's journey from childhood (Q1-4) to their vision (Q5-10).
+      Look for connections, patterns, causal links, and tensions.
+      DO NOT list values technically. DO NOT use words: פצע, טראומה, השלכה, תיקון.
+      DO NOT give advice. 
+      End with ONE inclusive sentence summarizing the compass.`;
+
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: JSON.stringify({ gender, answers: finalAnswers }) }] }],
+          systemInstruction: { parts: [{ text: systemPrompt }] }
+        })
+      });
+      const data = await response.json();
+      setReflectionText(data.candidates?.[0]?.content?.parts?.[0]?.text || "המצפן ההורי שלך מוכן.");
+    } catch (e) {
+      setReflectionText("המצפן ההורי שלך מוכן. בוא/י נראה את הערכים שהובילו אותך.");
+    } finally {
+      setIsAiLoading(false);
+    }
+  };
+
+  const shareToWhatsApp = () => {
+    const values = finalCompass.slice(0, 5).join(', ');
+    const msg = `הנה המצפן ההורי שלי:\n${values}\n\nנוצר בתהליך בניית המצפן ההורי - ליאור נבון.\nקרדיט פיתוח: ד״ר אנאבלה שקד.`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+  };
+
+  const VideoScreen = ({ vimeoId, title, body, onContinue, buttonText }) => (
+    <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-xl animate-in zoom-in duration-500 text-center">
+      <h2 className="text-2xl font-bold mb-4" style={{ color: COLORS.primary }}>{title}</h2>
+      <p className="text-lg mb-6 leading-relaxed" style={{ color: COLORS.textDark }}>{body}</p>
+      <div className="mb-8 rounded-2xl overflow-hidden shadow-lg aspect-video bg-black relative">
+        {!showPlayer ? (
+          <button onClick={() => setShowPlayer(true)} className="absolute inset-0 flex flex-col items-center justify-center text-white bg-black/50 hover:bg-black/30 transition-all z-10">
+            <Play className="w-16 h-16 fill-current mb-2" />
+            <span className="font-bold">לחצי לצפייה</span>
+          </button>
+        ) : (
+          <iframe src={`https://player.vimeo.com/video/${vimeoId}?autoplay=1&title=0&byline=0&portrait=0`} width="100%" height="100%" frameBorder="0" allow="autoplay; fullscreen" allowFullScreen className="w-full h-full"></iframe>
+        )}
+      </div>
+      <button onClick={() => { setShowPlayer(false); onContinue(); }} className="w-full py-4 bg-primary text-white rounded-2xl font-bold flex items-center justify-center gap-2" style={{ backgroundColor: COLORS.primary }}>
+        {buttonText} <ChevronRight className="w-5 h-5" />
+      </button>
+    </div>
+  );
+
+  const currentQ = QUESTIONS[currentQuestionIndex];
+
+  return (
+    <div className="min-h-screen flex flex-col font-sans rtl" style={{ direction: 'rtl', fontFamily: 'Heebo, sans-serif', backgroundColor: COLORS.bgLight }}>
+      <header className="bg-white p-4 sticky top-0 z-20 shadow-sm flex items-center justify-between border-b" style={{ borderColor: COLORS.accent }}>
+        <div className="flex items-center gap-2">
+          <Compass className="w-6 h-6" style={{ color: COLORS.primary }} />
+          <h1 className="text-xl font-bold" style={{ color: COLORS.primary }}>המצפן ההורי</h1>
+        </div>
+      </header>
+
+      <main className="flex-1 p-4 max-w-2xl mx-auto w-full flex flex-col gap-6 py-8">
+        {step === 'identity' && (
+          <div className="bg-white p-8 rounded-3xl shadow-lg animate-in slide-in-from-bottom-4 duration-500">
+            <h2 className="text-2xl font-bold mb-6 text-center" style={{ color: COLORS.primary }}>ברוכים הבאים לבניית המצפן ההורי שלכם.</h2>
+            <p className="text-lg mb-8 text-center" style={{ color: COLORS.textDark }}>עכשיו נכייל את המצפן ההורי שלך. איך תרצה/י שאפנה אלייך — אמא או אבא?</p>
+            <div className="grid grid-cols-2 gap-4">
+              <button onClick={() => handleIdentitySelect('אמא')} className="py-8 px-4 rounded-2xl border-2 flex flex-col items-center gap-3 transition-all hover:scale-105 active:scale-95 bg-white" style={{ borderColor: COLORS.accent, color: COLORS.primary }}>
+                <User className="w-12 h-12" /><span className="font-bold text-xl">אמא</span>
+              </button>
+              <button onClick={() => handleIdentitySelect('אבא')} className="py-8 px-4 rounded-2xl border-2 flex flex-col items-center gap-3 transition-all hover:scale-105 active:scale-95 bg-white" style={{ borderColor: COLORS.primary, color: COLORS.primary }}>
+                <User className="w-12 h-12" /><span className="font-bold text-xl">אבא</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === 'intro-video' && (
+          <VideoScreen vimeoId={INTRO_VIMEO} title="ברוכים הבאים" body="לפני שאנחנו מתחילים צפו בסרטון המקדים .." onContinue={() => setStep('quiz')} buttonText="נתחיל בשאלון" />
+        )}
+
+        {step === 'quiz' && (
+          <div className="flex flex-col gap-4 animate-in fade-in duration-300">
+            {currentQ.section && <div className="text-xs font-bold px-2 uppercase tracking-widest" style={{ color: COLORS.primary }}>{currentQ.section}</div>}
+            <div className="bg-white p-6 rounded-3xl shadow-sm border border-white">
+              <span className="text-xs font-bold mb-2 block" style={{ color: COLORS.primary }}>שאלה {currentQ.id} מתוך 10</span>
+              <h2 className="text-xl font-medium leading-relaxed whitespace-pre-wrap" style={{ color: COLORS.textDark }}>{currentQ.text(gender)}</h2>
+            </div>
+
+            {currentQ.type === 'text' ? (
+              <div className="flex flex-col gap-3">
+                <textarea value={inputText} onChange={(e) => setInputText(e.target.value)} placeholder="הקלד/י כאן..." className="w-full p-5 rounded-2xl border-2 focus:outline-none min-h-[160px] shadow-inner bg-white" style={{ borderColor: COLORS.accent }} />
+                <button onClick={() => handleNext(inputText)} className="text-white py-4 px-6 rounded-2xl font-bold flex items-center justify-center gap-2 shadow-md transition-transform active:scale-95" style={{ backgroundColor: COLORS.primary }} disabled={!inputText.trim() && !currentQ.optional}>
+                  המשך <Send className="w-4 h-4" />
+                </button>
+                {currentQ.optional && <button onClick={() => handleNext('')} className="text-teal-700 py-2 text-sm underline opacity-50">דלג</button>}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {currentQ.options.map((opt) => (
+                    <button key={opt} onClick={() => setSelectedOptions(prev => prev.includes(opt) ? prev.filter(i => i !== opt) : prev.length < 5 ? [...prev, opt] : prev)} className={`p-3 rounded-xl text-sm font-medium transition-all border text-right shadow-sm ${selectedOptions.includes(opt) ? 'text-white scale-105' : 'bg-white text-teal-800'}`} style={{ backgroundColor: selectedOptions.includes(opt) ? COLORS.primary : 'white', borderColor: selectedOptions.includes(opt) ? 'transparent' : COLORS.accent }}>{opt}</button>
+                  ))}
+                </div>
+                <div className="sticky bottom-4 bg-white p-4 rounded-2xl shadow-xl border flex items-center justify-between z-10" style={{ borderColor: COLORS.accent }}>
+                  <span className="text-sm font-bold" style={{ color: COLORS.textDark }}>נבחרו {selectedOptions.length} פריטים</span>
+                  <button onClick={() => handleNext(selectedOptions)} className="py-3 px-8 rounded-xl text-white font-bold transition-all shadow-md active:scale-95" style={{ backgroundColor: COLORS.primary }} disabled={selectedOptions.length === 0}>אישור</button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {step === 'break-video' && (
+          <VideoScreen vimeoId={BREAK_VIMEO} title="רגע של פנימה" body="לפני שאנחנו ממשיכים צפו בסרטון" onContinue={() => { setStep('quiz'); setCurrentQuestionIndex(5); }} buttonText="המשך לשאלות הבאות" />
+        )}
+
+        {step === 'stuck-helper' && (
+          <div className="bg-white p-8 rounded-3xl shadow-lg text-center animate-in zoom-in duration-300">
+            <AlertCircle className="w-12 h-12 mx-auto mb-4" style={{ color: COLORS.brandBurgundy }} />
+            <p className="text-xl font-bold mb-8" style={{ color: COLORS.brandBurgundy }}>"אם הילד שלך היה נתקע במשימה, איזה ערך היית רוצה שיגייס כדי להמשיך?"</p>
+            <button onClick={() => { setStep('quiz'); }} className="w-full py-4 text-white rounded-2xl font-bold" style={{ backgroundColor: COLORS.primary }}>נחזור לשאלה</button>
+          </div>
+        )}
+
+        {step === 'stuck-confirm' && (
+          <div className="bg-white p-8 rounded-3xl shadow-lg text-center animate-in zoom-in duration-300">
+            <p className="text-xl mb-8 font-medium">האם זה זמן פחות טוב להמשיך לכייל את המצפן? תרצה/י לעשות את זה ברגע אחר?</p>
+            <div className="flex gap-4">
+              <button onClick={() => { setStuckCount(0); setStep('quiz'); }} className="flex-1 py-4 border-2 rounded-2xl font-bold" style={{ borderColor: COLORS.primary, color: COLORS.primary }}>נמשיך עכשיו</button>
+              <button onClick={() => window.location.reload()} className="flex-1 py-4 bg-gray-100 text-gray-500 rounded-2xl font-bold">נחזור אחר כך</button>
+            </div>
+          </div>
+        )}
+
+        {step === 'reflection' && (
+          <div className="flex flex-col gap-6 animate-in slide-in-from-right duration-500">
+            {isAiLoading ? (
+              <div className="bg-white p-12 rounded-3xl text-center flex flex-col items-center gap-6 shadow-lg">
+                <Loader2 className="w-12 h-12 animate-spin text-teal-600" />
+                <p className="text-xl font-bold text-teal-800">מייצר את השיקוף האישי שלך...</p>
+              </div>
+            ) : (
+              <>
+                <div className="bg-white p-8 rounded-3xl shadow-lg">
+                  <h2 className="text-2xl font-bold mb-4" style={{ color: COLORS.primary }}>המצפן ההורי שלך הוא:</h2>
+                  <div className="flex flex-wrap gap-2 mb-6">
+                    {finalCompass.map((v, i) => (
+                      <span key={i} className="bg-teal-50 text-teal-800 px-3 py-1 rounded-full font-bold border border-teal-100">{v}</span>
+                    ))}
+                  </div>
+                  <div className="space-y-4 text-gray-700 leading-relaxed text-right border-t pt-6" dangerouslySetInnerHTML={{ __html: reflectionText.replace(/\n/g, '<br/>') }} />
+                </div>
+
+                <div className="bg-white/60 p-6 rounded-3xl border-2 border-dashed" style={{ borderColor: COLORS.primary }}>
+                  <h4 className="font-bold mb-2" style={{ color: COLORS.primary }}>הצד השני של המצפן:</h4>
+                  <p className="italic text-gray-600">התכונות שהכי לא היית {gender === 'אמא' ? 'רוצה' : 'רוצה'} לראות בילד/ה שלך: {(answers[7] || []).join(', ')}.</p>
+                </div>
+
+                <div className="bg-white p-8 rounded-3xl shadow-lg text-center">
+                  <p className="text-lg font-bold mb-4">האם חמשת הערכים האלה הם המצפן ההורי שלך?</p>
+                  <p className="text-sm text-gray-500 mb-6">אם כן — כתבי 'כן' ואני יוצר לך את המצפן החזותי. אם יש ערך שתרצי לשנות — כתבי מה.</p>
+                  <input type="text" value={inputText} onChange={(e) => setInputText(e.target.value)} placeholder="..." className="w-full p-4 border rounded-xl mb-4 text-center" />
+                  <button onClick={() => {
+                    if (inputText.trim().toLowerCase().includes('כן')) {
+                      setStep('compass');
+                    } else if (inputText.trim() !== '') {
+                      const newVals = inputText.split(',').map(v => v.trim()).filter(v => v !== '');
+                      if (newVals.length > 0) setFinalCompass(newVals);
+                      setInputText('כן');
+                    } else {
+                      setStep('compass');
+                    }
+                  }} className="w-full py-4 text-white rounded-2xl font-bold" style={{ backgroundColor: COLORS.primary }}>אישור ויצירת המצפן</button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {step === 'compass' && (
+          <div className="animate-in zoom-in duration-700">
+            <div className="bg-white p-10 rounded-[40px] shadow-2xl text-center relative overflow-hidden border-4 border-white aspect-[3/4]">
+              <div className="absolute top-0 right-0 w-32 h-32 opacity-10 rounded-bl-full" style={{ backgroundColor: COLORS.brandMustard }}></div>
+              <div className="absolute bottom-0 left-0 w-24 h-24 opacity-10 rounded-tr-full" style={{ backgroundColor: COLORS.brandPink }}></div>
+
+              <h2 className="text-2xl font-bold mb-10" style={{ color: COLORS.brandBurgundy }}>המצפן ההורי של {gender === 'אמא' ? 'אמא' : 'אבא'}</h2>
+              
+              <div className="w-64 h-64 mx-auto relative mb-12">
+                <svg viewBox="0 0 300 300" className="w-full h-full">
+                  <circle cx="150" cy="150" r="140" fill="none" stroke={COLORS.brandMustard} strokeWidth="3" />
+                  <circle cx="150" cy="150" r="130" fill="none" stroke={COLORS.brandBurgundy} strokeWidth="1" strokeDasharray="6 6" />
+                  <path d="M150 40 L155 150 L150 160 L145 150 Z" fill={COLORS.brandBurgundy} />
+                  {finalCompass.slice(0, 5).map((v, i) => {
+                    const angle = (i * 72 - 90) * (Math.PI / 180);
+                    const x = 150 + 110 * Math.cos(angle);
+                    const y = 150 + 110 * Math.sin(angle);
+                    return (
+                      <g key={i}>
+                        <circle cx={x} cy={y} r="38" fill="white" stroke={COLORS.brandDarkGreen} strokeWidth="2" className="shadow-sm" />
+                        <text x={x} y={y} textAnchor="middle" dominantBaseline="middle" fill={COLORS.brandDarkGreen} style={{ fontSize: '12px', fontWeight: 'bold' }}>{v.length > 10 ? v.substring(0, 9) + '..' : v}</text>
+                      </g>
+                    );
+                  })}
+                  <circle cx="150" cy="150" r="8" fill={COLORS.brandMustard} />
+                </svg>
+              </div>
+
+              {/* Removed Dr. Anabella Shaked credit from inside card */}
+            </div>
+
+            <div className="mt-8 space-y-4">
+              <button onClick={shareToWhatsApp} className="w-full py-5 text-white rounded-2xl font-bold shadow-md flex items-center justify-center gap-2 active:scale-95" style={{ backgroundColor: COLORS.whatsapp }}>
+                <MessageCircle className="w-6 h-6" /> שתפו בווטסאפ
+              </button>
+              <p className="text-center text-sm font-medium text-teal-800">זה המצפן שלך. שמור/שמרי אותו איפה שהוא נראה לעינייך בבית — זה כלי שעובד הכי טוב כשהוא נוכח.</p>
+              <p className="text-center text-[10px] text-gray-400">ליאור נבון - המצפן ההורי</p>
+            </div>
+          </div>
+        )}
+
+        <div ref={chatEndRef} />
+      </main>
+
+      <style dangerouslySetInnerHTML={{ __html: `
+        @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700&display=swap');
+        body { font-family: 'Heebo', sans-serif; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #00808050; border-radius: 10px; }
+      `}} />
+    </div>
+  );
+};
+
+export default App;
